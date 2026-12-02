@@ -1,23 +1,23 @@
-/* eslint-disable no-shadow */
-/* eslint-disable consistent-return */
 const { writeToStream } = require('@fast-csv/format');
-const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const db = require('../../database/client');
 require('dotenv').config();
 
-// Supprime les fichiers .sql et .csv plus vieux que olderThanMs
+// Supprime les fichiers temporaires CSV plus vieux que olderThanMs (10 minutes par défaut)
 const purgeTmpFiles = (tmpDir, olderThanMs = 1000 * 60 * 10) => {
   if (!fs.existsSync(tmpDir)) return;
+
   fs.readdir(tmpDir, (err, files) => {
     if (err) return;
+
     files.forEach((file) => {
       const filePath = path.join(tmpDir, file);
-      fs.stat(filePath, (err, stats) => {
-        if (err) return;
-        const age = Date.now() - stats.mtimeMs;
-        if (age > olderThanMs) {
+
+      fs.stat(filePath, (statErr, stats) => {
+        if (statErr || !stats.isFile() || !file.endsWith('.csv')) return;
+
+        if (Date.now() - stats.mtimeMs > olderThanMs) {
           fs.unlink(filePath, () => {});
         }
       });
@@ -116,6 +116,8 @@ const exportCSV = async (req, res) => {
     const tmpDir = path.join(__dirname, '../tmp');
     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir);
 
+    purgeTmpFiles(tmpDir);
+
     const filePath = path.join(
       tmpDir,
       `movies_export_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`
@@ -135,133 +137,6 @@ const exportCSV = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send("Erreur lors de l'export CSV");
-  }
-};
-
-// const exportCSV = async (req, res) => {
-//   try {
-//     await db.query("SET SESSION group_concat_max_len = 1000000;");
-
-//     const [rows] = await db.query(`...`); // ta requête SQL ici
-
-//     if (!rows.length) {
-//       return res.status(404).send("Aucune donnée à exporter");
-//     }
-
-//     const tmpDir = path.join(__dirname, "../tmp");
-//     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir);
-
-//     // PURGE des anciens fichiers CSV/SQL
-//     purgeTmpFiles(tmpDir);
-
-//     const filePath = path.join(
-//       tmpDir,
-//       `movies_export_${new Date().toISOString().replace(/[:.]/g, "-")}.csv`
-//     );
-//     const ws = fs.createWriteStream(filePath);
-
-//     writeToStream(ws, rows, { headers: true })
-//       .on("finish", () => {
-//         res.download(filePath, "movies_export.csv", (err) => {
-//           if (!err) fs.unlinkSync(filePath);
-//         });
-//       })
-//       .on("error", (err) => {
-//         console.error("Erreur fast-csv:", err);
-//         res.status(500).send("Erreur lors de l'écriture du CSV");
-//       });
-//   } catch (err) {
-//     console.error(err);
-//     res.status(500).send("Erreur lors de l'export CSV");
-//   }
-// };
-
-// const exportSQL = async (req, res) => {
-//   try {
-//     // Dossier temporaire
-//     const tmpDir = path.join(__dirname, "../tmp");
-//     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir);
-
-//     const filePath = path.join(
-//       tmpDir,
-//       `jmdb_database_backup_${new Date().toISOString().replace(/[:.]/g, "-")}.sql`
-//     );
-
-//     // Récupérer les infos depuis le .env
-//     const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = process.env;
-
-//     // Commande mysqldump SANS mot de passe dans la ligne de commande
-//     const cmd = `mysqldump -h ${DB_HOST} -P ${DB_PORT} -u ${DB_USER} ${DB_NAME} > "${filePath}"`;
-
-//     exec(
-//       cmd,
-//       {
-//         env: {
-//           ...process.env,
-//           MYSQL_PWD: DB_PASSWORD, // <-- mot de passe fourni via variable d'environnement
-//         },
-//       },
-//       (error, stdout, stderr) => {
-//         if (error) {
-//           console.error(`Erreur export SQL: ${error.message}`);
-//           return res.status(500).send("Erreur lors de l'export SQL");
-//         }
-//         if (stderr) {
-//           console.error(`stderr: ${stderr}`);
-//         }
-
-//         // Téléchargement du fichier
-//         res.download(filePath, `${DB_NAME}_backup.sql`, (err) => {
-//           if (!err) fs.unlinkSync(filePath);
-//         });
-//       }
-//     );
-//   } catch (err) {
-//     console.error(err);
-//     res.status(500).send("Erreur serveur");
-//   }
-// };
-
-const exportSQL = async (req, res) => {
-  try {
-    const tmpDir = path.join(__dirname, '../tmp');
-    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir);
-
-    // PURGE des anciens fichiers CSV/SQL
-    purgeTmpFiles(tmpDir);
-
-    const filePath = path.join(
-      tmpDir,
-      `jmdb_database_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.sql`
-    );
-
-    const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = process.env;
-
-    const cmd = `mysqldump -h ${DB_HOST} -P ${DB_PORT} -u ${DB_USER} ${DB_NAME} > "${filePath}"`;
-
-    exec(
-      cmd,
-      {
-        env: {
-          ...process.env,
-          MYSQL_PWD: DB_PASSWORD, // mot de passe via variable d'environnement
-        },
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          console.error(`Erreur export SQL: ${error.message}`);
-          return res.status(500).send("Erreur lors de l'export SQL");
-        }
-        if (stderr) console.error(`stderr: ${stderr}`);
-
-        res.download(filePath, `${DB_NAME}_backup.sql`, (err) => {
-          if (!err) fs.unlinkSync(filePath);
-        });
-      }
-    );
-  } catch (err) {
-    console.error(err);
-    res.status(500).send('Erreur serveur');
   }
 };
 
@@ -368,4 +243,4 @@ const getAdminStats = async (req, res) => {
   }
 };
 
-module.exports = { exportCSV, exportSQL, getAdminStats };
+module.exports = { exportCSV, getAdminStats };
