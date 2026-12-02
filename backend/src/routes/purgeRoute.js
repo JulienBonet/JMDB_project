@@ -4,7 +4,7 @@ const purgeControllers = require('../controllers/purgeControllers');
 const auth = require('../middlewares/authMiddleware');
 const adminOnly = require('../middlewares/adminMiddleware');
 
-router.use(auth, adminOnly);
+router.use('/purge', auth, adminOnly);
 
 router.post('/purge', purgeControllers.purgeDatabase);
 

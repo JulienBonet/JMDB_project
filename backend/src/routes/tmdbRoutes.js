@@ -15,7 +15,8 @@ const {
   searchTMDB,
   fetchMovieDetails,
 } = require('../controllers/tmdbController');
-router.use(auth, adminOnly);
+
+router.use('/tmdb', auth, adminOnly);
 
 // TMDB search
 router.get('/tmdb/search', searchTMDB);
