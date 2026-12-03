@@ -94,7 +94,7 @@ function CreateItemCard({ origin, onUpdate, closeModal }) {
 
       if (origin === 'user') {
         data.password = password;
-        data.isAdmin = isAdmin ? 1 : 0;
+        data.isAdmin = isAdmin;
       }
 
       if (origin === 'focus') {
@@ -110,8 +110,10 @@ function CreateItemCard({ origin, onUpdate, closeModal }) {
       onUpdate(name);
       closeModal();
     } catch (error) {
-      console.error('Request error:', error);
-      toast.error('Error creating item');
+      const message = error.response?.data?.error || error.response?.data?.message || error.message;
+
+      console.error('Request error:', message);
+      toast.error(message || 'Error creating item');
     } finally {
       setIsLoading(false);
     }

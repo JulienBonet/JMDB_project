@@ -41,8 +41,8 @@ function AdminItemsCardUsers({ item, onUpdate, closeModal }) {
       });
       return;
     }
-    if (newPassword.length < 6) {
-      toast.error('Le mot de passe doit contenir au moins 6 caractères', {
+    if (newPassword.length < 12) {
+      toast.error('Le mot de passe doit contenir au moins 12 caractères', {
         className: 'custom-toast',
       });
       return;
@@ -58,7 +58,7 @@ function AdminItemsCardUsers({ item, onUpdate, closeModal }) {
       onUpdate();
       closeModal();
     } catch (error) {
-      const message = error.response?.data?.message || error.response?.data || error.message;
+      const message = error.response?.data?.error || error.response?.data?.message || error.message;
 
       console.error('Error change password:', message);
       toast.error(message || 'Erreur lors du changement de mot de passe');
