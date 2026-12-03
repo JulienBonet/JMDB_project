@@ -34,7 +34,7 @@ app.use(
 );
 
 // Parsing
-app.use(express.json({ limit: '30mb' }));
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '30mb', parameterLimit: 50000 }));
 
 // Import des routes API
