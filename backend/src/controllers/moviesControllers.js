@@ -13,7 +13,8 @@ const getAll = async (req, res, next) => {
 
 const getAllSorted0 = async (req, res, next) => {
   try {
-    const [movies] = await moviesModel.findAll('title', 'ASC');
+    const isAdmin = Number(req.user.isAdmin) === 1 || req.user.isAdmin === true;
+    const [movies] = await moviesModel.findAll(isAdmin, 'title', 'ASC');
     res.status(200).json(movies);
   } catch (error) {
     next(error);
@@ -22,7 +23,8 @@ const getAllSorted0 = async (req, res, next) => {
 
 const getAllSorted1 = async (req, res, next) => {
   try {
-    const [movies] = await moviesModel.findAll('title', 'DESC');
+    const isAdmin = Number(req.user.isAdmin) === 1 || req.user.isAdmin === true;
+    const [movies] = await moviesModel.findAll(isAdmin, 'title', 'DESC');
     res.status(200).json(movies);
   } catch (error) {
     next(error);
@@ -31,7 +33,8 @@ const getAllSorted1 = async (req, res, next) => {
 
 const getAllSorted2 = async (req, res, next) => {
   try {
-    const [movies] = await moviesModel.findAll('year', 'ASC');
+    const isAdmin = Number(req.user.isAdmin) === 1 || req.user.isAdmin === true;
+    const [movies] = await moviesModel.findAll(isAdmin, 'year', 'ASC');
     res.status(200).json(movies);
   } catch (error) {
     next(error);
@@ -40,7 +43,8 @@ const getAllSorted2 = async (req, res, next) => {
 
 const getAllSorted3 = async (req, res, next) => {
   try {
-    const [movies] = await moviesModel.findAll('year', 'DESC');
+    const isAdmin = Number(req.user.isAdmin) === 1 || req.user.isAdmin === true;
+    const [movies] = await moviesModel.findAll(isAdmin, 'year', 'DESC');
     res.status(200).json(movies);
   } catch (error) {
     next(error);

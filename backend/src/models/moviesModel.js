@@ -28,18 +28,19 @@ const findAll = (isAdmin, orderBy = 'id', orderDir = 'DESC') => {
 };
 
 const findAllSortedNoX = () => {
-  return db
-    .query(
-      `SELECT *
-        FROM movies
-        WHERE id NOT IN (SELECT movieId FROM jmdb.movie_genre WHERE genreId = 14)
-        ORDER BY RAND()
-        LIMIT 10;`,
-      []
+  return db.query(`
+    SELECT m.*
+    FROM movies m
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM movie_genre mg
+      INNER JOIN genre g ON g.id = mg.genreId
+      WHERE mg.movieId = m.id
+        AND g.name = 'Xadulte'
     )
-    .then((result) => {
-      return result;
-    });
+    ORDER BY RAND()
+    LIMIT 10;
+  `);
 };
 
 const findById = (id, isAdmin) => {
