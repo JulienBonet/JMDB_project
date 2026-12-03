@@ -2,7 +2,7 @@
 const express = require('express');
 
 const router = express.Router();
-const upload = require('../middlewares/fileUpload');
+const { handleUpload } = require('../middlewares/fileUpload');
 const auth = require('../middlewares/authMiddleware');
 const adminOnly = require('../middlewares/adminMiddleware');
 const editingMovieController = require('../controllers/editingMovieControllers');
@@ -12,7 +12,7 @@ router.use(auth);
 router.get('/movie/:id/studios', editingMovieController.getStudiosByMovieId);
 
 // MOVIES ROUTES
-router.post('/movie', adminOnly, upload.single('cover'), editingMovieController.addMovie);
+router.post('/movie', adminOnly, handleUpload('cover'), editingMovieController.addMovie);
 
 // --- Mise à jour des infos du film ---
 router.put('/movie/:id', adminOnly, editingMovieController.editMovieById);
@@ -21,7 +21,7 @@ router.put('/movie/:id', adminOnly, editingMovieController.editMovieById);
 router.put(
   '/movie/:id/image',
   adminOnly,
-  upload.single('cover'),
+  handleUpload('cover'),
   editingMovieController.editMovieImage
 );
 
