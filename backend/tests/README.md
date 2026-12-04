@@ -14,6 +14,8 @@ Les tests portent principalement sur :
 - la protection des routes de l'API ;
 - le filtrage des films réservés aux adultes ;
 - les fonctions utilitaires ;
+- le filtrage des films selon leurs genres ;
+- la gestion des erreurs et la limitation des requêtes ;
 - la route de santé de l'API.
 
 Les tests sont conçus pour être exécutés sans connexion à une véritable base de données MySQL.
@@ -57,7 +59,7 @@ backend/
 | Fichier                       | Fonctionnalité testée                                                |
 | ----------------------------- | -------------------------------------------------------------------- |
 | `adminMiddleware.test.js`     | Vérification des droits administrateur                               |
-| `app.integration.test.js`     | Vérification de plusieurs routes de la véritable application Express |
+| `app.integration.test.js`     | Vérification des routes de la véritable application Express          |
 | `authController.test.js`      | Connexion, création d'utilisateur et changement de mot de passe      |
 | `authMiddleware.test.js`      | Vérification des tokens JWT                                          |
 | `favoriteControllers.test.js` | Gestion et sécurité des favoris                                      |
@@ -130,8 +132,10 @@ Le test de connexion réussie vérifie également :
 - refus pour un utilisateur non administrateur ;
 - refus d'un mot de passe de moins de 12 caractères ;
 - refus d'un nom vide ;
-- refus d'une valeur `isAdmin` qui n'est pas booléenne ;
-- création réussie avec des données valides.
+- refus des valeurs `isAdmin` non booléennes : nombres, chaînes de caractères et `null` ;
+- refus lorsque la propriété `isAdmin` est absente ;
+- création réussie d'un utilisateur standard avec `isAdmin: false` ;
+- création réussie d'un administrateur avec `isAdmin: true`.
 
 **Changement de mot de passe (`changePassword`)**
 
@@ -156,12 +160,12 @@ Le modèle utilisateur est simulé : aucune requête SQL réelle n'est exécuté
 
 Cette suite vérifie quatre opérations :
 
-| Fonction                | Comportement vérifié                                   |
-| ----------------------- | ------------------------------------------------------ |
-| `addFavorite`           | Ajout d'un favori                                      |
-| `unFavorite`            | Suppression d'un favori                                |
-| `getAllFavoritesByUser` | Récupération des favoris de l'utilisateur              |
-| `isFavorite`            | Vérification de la présence d'un film dans les favoris |
+| Fonction                | Comportement vérifié                      |
+| ----------------------- | ----------------------------------------- |
+| `addFavorite`           | Ajout d'un favori                         |
+| `unFavorite`            | Suppression d'un favori                   |
+| `getAllFavoritesByUser` | Récupération des favoris de l'utilisateur |
+| `isFavorite`            | Vérification de la présence d'un film     |
 
 Un point important est vérifié dans ces tests : l'identifiant utilisateur utilisé par le contrôleur provient de `req.user.id`.
 
@@ -254,7 +258,21 @@ Le filtrage repose sur le nom du genre (`Xadulte`) et non sur son identifiant nu
 
 Les films associés à plusieurs genres, dont `Xadulte`, ne sont pas exclus par cette règle : elle concerne uniquement les films dont `Xadulte` est le seul genre.
 
-Cette suite contient désormais **21 tests**.
+Ces tests inspectent la structure et les conditions des requêtes SQL, mais ne les exécutent pas contre une véritable base MySQL.
+
+**Gestion des erreurs**
+
+Un test simule une erreur de base de données sur `GET /api/user/sorted_id`.
+
+Il vérifie que l'application renvoie une réponse HTTP 500 générique et ne divulgue pas le détail de l'erreur SQL au client.
+
+**Limitation des tentatives de connexion**
+
+Un test vérifie que le limiteur de connexion bloque la sixième tentative dans la fenêtre de limitation, après cinq tentatives autorisées.
+
+La réponse attendue est HTTP 429.
+
+Cette suite contient 21 tests.
 
 ## 5. Exécution des tests
 
@@ -278,6 +296,12 @@ Pour relancer un test particulier :
 npx jest backend/tests/favoriteControllers.test.js
 ```
 
+Pour exécuter uniquement les tests d'intégration :
+
+```bash
+npm test -- --runInBand backend/tests/app.integration.test.js
+```
+
 ## 6. Résultat actuel
 
 Au 4 décembre 2026, la suite contient :
@@ -285,16 +309,16 @@ Au 4 décembre 2026, la suite contient :
 | Indicateur        | Résultat |
 | ----------------- | -------: |
 | Suites de tests   |        9 |
-| Tests automatisés |       60 |
+| Tests automatisés |       66 |
 | Suites réussies   |        9 |
-| Tests réussis     |       60 |
+| Tests réussis     |       66 |
 | Tests échoués     |        0 |
 
 **Dernier résultat obtenu :**
 
 ```text
 Test Suites: 9 passed, 9 total
-Tests:       60 passed, 60 total
+Tests:       66 passed, 66 total
 Snapshots:   0 total
 ```
 
@@ -302,6 +326,8 @@ Les vérifications complémentaires passent également :
 
 - `npm run lint` : réussi ;
 - `npm run format:check` : réussi.
+
+Ces résultats correspondent aux dernières exécutions locales. Ils ne constituent pas une confirmation du résultat de la CI GitHub.
 
 ## 7. Choix techniques et isolation des tests
 
@@ -329,7 +355,7 @@ Cette approche permet d'exécuter les tests rapidement et indépendamment de l'e
 
 ## 8. Limites actuelles
 
-Cette suite ne couvre pas encore l'ensemble du backend.
+Cette suite couvre plusieurs fonctionnalités essentielles du backend, mais elle ne couvre pas encore l'ensemble de l'application.
 
 En particulier :
 
@@ -357,4 +383,4 @@ L'objectif est de privilégier des tests utiles, lisibles et faciles à mainteni
 
 ---
 
-**État actuel :** une suite de 60 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, le filtrage des films exclusivement classés `Xadulte`, plusieurs fonctions utilitaires ainsi qu'un ensemble de routes de la véritable application Express.
+**État actuel :** une suite de 66 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, le filtrage des films exclusivement classés `Xadulte`, plusieurs fonctions utilitaires ainsi qu'un ensemble de routes de la véritable application Express.
