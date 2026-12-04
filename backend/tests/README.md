@@ -2,7 +2,7 @@
 
 ## 1. Objectif
 
-Le projet JMDB dispose d'une première suite de tests automatisés pour vérifier le comportement de son backend.
+Le projet JMDB dispose d'une suite de tests automatisés pour vérifier le comportement de son backend.
 
 L'objectif est de détecter les régressions, de sécuriser les fonctionnalités essentielles et de vérifier que les règles métier sont respectées.
 
@@ -12,6 +12,7 @@ Les tests portent principalement sur :
 - la création et la gestion des utilisateurs ;
 - la gestion des favoris ;
 - la protection des routes de l'API ;
+- le filtrage des films réservés aux adultes ;
 - les fonctions utilitaires ;
 - la route de santé de l'API.
 
@@ -59,7 +60,7 @@ backend/
 | `app.integration.test.js`     | Vérification de plusieurs routes de la véritable application Express |
 | `authController.test.js`      | Connexion, création d'utilisateur et changement de mot de passe      |
 | `authMiddleware.test.js`      | Vérification des tokens JWT                                          |
-| `favoriteControllers.test.js` | Gestion des favoris                                                  |
+| `favoriteControllers.test.js` | Gestion et sécurité des favoris                                      |
 | `health.test.js`              | Disponibilité de la route de santé                                   |
 | `studio.test.js`              | Nettoyage des noms de studios                                        |
 | `tags.test.js`                | Nettoyage et normalisation des tags                                  |
@@ -166,6 +167,8 @@ Un point important est vérifié dans ces tests : l'identifiant utilisateur util
 
 Le client transmet uniquement l'identifiant du film (`movieId`). Il ne choisit pas l'identifiant du compte auquel le favori est associé.
 
+Un test de sécurité vérifie explicitement ce comportement en envoyant un `userId` falsifié dans le corps de la requête. Le contrôleur doit ignorer cette valeur et utiliser l'identifiant issu du token JWT.
+
 Le modèle des favoris est simulé pour éviter toute connexion MySQL.
 
 ### 4.6. Route de santé — `health.test.js`
@@ -238,9 +241,20 @@ Ce dernier contrôle constitue notamment un test de non-régression : il permet 
 
 **Protection des données utilisateur**
 
-Un test vérifie également que la requête SQL utilisée pour récupérer les utilisateurs ne sélectionne pas `password_hash` et n'utilise pas `SELECT *`.
+Un test vérifie que la requête SQL utilisée pour récupérer les utilisateurs ne sélectionne pas `password_hash` et n'utilise pas `SELECT *`.
 
-Cette suite contient 19 tests.
+**Filtrage des films Xadulte**
+
+Deux tests vérifient la règle métier qui exclut les films dont le seul genre est `Xadulte` pour les utilisateurs non administrateurs :
+
+- `GET /api/movies` : vérification du filtre SQL appliqué à la liste des films ;
+- `GET /api/movies/:id` : vérification du filtre SQL appliqué à la consultation individuelle d'un film.
+
+Le filtrage repose sur le nom du genre (`Xadulte`) et non sur son identifiant numérique. Cela évite de rendre la règle métier dépendante d'un ID susceptible de changer dans la base de données.
+
+Les films associés à plusieurs genres, dont `Xadulte`, ne sont pas exclus par cette règle : elle concerne uniquement les films dont `Xadulte` est le seul genre.
+
+Cette suite contient désormais **21 tests**.
 
 ## 5. Exécution des tests
 
@@ -271,16 +285,16 @@ Au 4 décembre 2026, la suite contient :
 | Indicateur        | Résultat |
 | ----------------- | -------: |
 | Suites de tests   |        9 |
-| Tests automatisés |       58 |
+| Tests automatisés |       60 |
 | Suites réussies   |        9 |
-| Tests réussis     |       58 |
+| Tests réussis     |       60 |
 | Tests échoués     |        0 |
 
 **Dernier résultat obtenu :**
 
 ```text
 Test Suites: 9 passed, 9 total
-Tests:       58 passed, 58 total
+Tests:       60 passed, 60 total
 Snapshots:   0 total
 ```
 
@@ -307,13 +321,15 @@ Les tests unitaires et les tests de contrôleurs utilisent des applications Expr
 
 La suite d'intégration adopte une approche différente : elle charge la véritable application Express et ses routeurs, tout en simulant uniquement le client MySQL.
 
+Certains tests d'intégration inspectent ainsi la requête SQL générée pour vérifier que les règles métier sont bien appliquées. Ils ne valident toutefois pas l'exécution de cette requête contre un véritable serveur MySQL.
+
 Dans les deux cas, Supertest permet d'effectuer des requêtes HTTP sans démarrer le serveur de production.
 
 Cette approche permet d'exécuter les tests rapidement et indépendamment de l'environnement MySQL.
 
 ## 8. Limites actuelles
 
-Cette suite constitue une première base de tests, mais elle ne couvre pas encore l'ensemble du backend.
+Cette suite ne couvre pas encore l'ensemble du backend.
 
 En particulier :
 
@@ -341,4 +357,4 @@ L'objectif est de privilégier des tests utiles, lisibles et faciles à mainteni
 
 ---
 
-**État actuel :** une suite de 58 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, plusieurs fonctions utilitaires ainsi qu'un ensemble de routes de la véritable application Express.
+**État actuel :** une suite de 60 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, le filtrage des films exclusivement classés `Xadulte`, plusieurs fonctions utilitaires ainsi qu'un ensemble de routes de la véritable application Express.
