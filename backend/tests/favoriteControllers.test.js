@@ -36,13 +36,14 @@ describe('favoriteController - addFavorite', () => {
     jest.clearAllMocks();
   });
 
-  it('should add a favorite for the authenticated user', async () => {
-    const response = await request(app).post('/favorites').send({ movieId: 42 });
+  it('should use the authenticated user ID instead of the userId from the body', async () => {
+    const response = await request(app).post('/favorites').send({ movieId: 42, userId: 999 });
 
     expect(response.status).toBe(201);
     expect(response.body.message).toBe('Favori ajouté');
 
     expect(insertFavorite).toHaveBeenCalledWith(2, 42);
+    expect(insertFavorite).not.toHaveBeenCalledWith(999, 42);
   });
 });
 

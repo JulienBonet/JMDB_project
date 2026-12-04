@@ -4,9 +4,10 @@ const excludeXOnlyMoviesSQL = `
   AND m.id NOT IN (
     SELECT mg.movieId
     FROM movie_genre mg
+    INNER JOIN genre g ON g.id = mg.genreId
     GROUP BY mg.movieId
     HAVING COUNT(DISTINCT mg.genreId) = 1
-    AND MAX(mg.genreId) = 14
+    AND MAX(g.name) = 'Xadulte'
   )
 `;
 
@@ -85,8 +86,8 @@ const findById = (id, isAdmin) => {
   if (!isAdmin) {
     sql += `
       HAVING NOT (
-        COUNT(DISTINCT movie_genre.genreId) = 1
-        AND MAX(movie_genre.genreId) = 14
+        COUNT(DISTINCT genre.id) = 1
+        AND MAX(genre.name) = 'Xadulte'
       )
     `;
   }

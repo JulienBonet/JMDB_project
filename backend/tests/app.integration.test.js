@@ -68,3 +68,42 @@ describe('GET /api/user/sorted_id', () => {
     expect(sql).not.toMatch(/password_hash|SELECT \*/i);
   });
 });
+
+describe('GET /api/movies - Xadulte filter', () => {
+  it('should exclude X-only movies for non-admin users', async () => {
+    db.query.mockClear();
+
+    const response = await request(app)
+      .get('/api/movies')
+      .set('Authorization', `Bearer ${userToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(db.query).toHaveBeenCalled();
+
+    const [sql] = db.query.mock.calls[0];
+
+    expect(sql).toMatch(/NOT IN/i);
+    expect(sql).toMatch(/GROUP BY mg\.movieId/i);
+    expect(sql).toMatch(/INNER JOIN genre g ON g\.id = mg\.genreId/i);
+    expect(sql).toMatch(/MAX\(g\.name\) = 'Xadulte'/i);
+  });
+});
+describe('GET /api/movies/:id - Xadulte filter', () => {
+  it('should exclude X-only movies for non-admin users', async () => {
+    db.query.mockClear();
+    db.query.mockResolvedValueOnce([[{ id: 1, title: 'Test Movie' }], []]);
+
+    const response = await request(app)
+      .get('/api/movies/1')
+      .set('Authorization', `Bearer ${userToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(db.query).toHaveBeenCalled();
+
+    const [sql] = db.query.mock.calls[0];
+
+    expect(sql).toMatch(/HAVING NOT/i);
+    expect(sql).toMatch(/COUNT\(DISTINCT genre\.id\) = 1/i);
+    expect(sql).toMatch(/MAX\(genre\.name\) = 'Xadulte'/i);
+  });
+});
