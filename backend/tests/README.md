@@ -1,0 +1,284 @@
+# Documentation des tests backend — JMDB
+
+## 1. Objectif
+
+Le projet JMDB dispose d'une première suite de tests automatisés pour vérifier le comportement de son backend.
+
+L'objectif est de détecter les régressions, de sécuriser les fonctionnalités essentielles et de vérifier que les règles métier sont respectées.
+
+Les tests portent principalement sur :
+
+- l'authentification et les autorisations ;
+- la création et la gestion des utilisateurs ;
+- la gestion des favoris ;
+- les fonctions utilitaires ;
+- la route de santé de l'API.
+
+Les tests sont conçus pour être exécutés sans connexion à une véritable base de données MySQL.
+
+## 2. Technologies utilisées
+
+| Outil | Rôle |
+|---|---|
+| Jest | Exécution des tests, assertions et simulation des dépendances |
+| Supertest | Envoi de requêtes HTTP aux applications Express de test |
+| Express | Création des applications utilisées pendant les tests |
+| jsonwebtoken | Création et vérification des tokens JWT dans les tests |
+
+Jest permet notamment de vérifier qu'une fonction renvoie le résultat attendu.
+
+Supertest permet de simuler des requêtes HTTP sans démarrer le serveur backend.
+
+## 3. Organisation des fichiers
+
+Les tests sont regroupés dans `backend/tests/`.
+
+```text
+backend/
+└── tests/
+    ├── adminMiddleware.test.js
+    ├── authController.test.js
+    ├── authMiddleware.test.js
+    ├── favoriteControllers.test.js
+    ├── health.test.js
+    ├── studio.test.js
+    ├── tags.test.js
+    ├── userController.test.js
+    └── helpers/
+        ├── mockDb.js
+        └── tokens.js
+```
+
+### Les fichiers de tests
+
+| Fichier | Fonctionnalité testée |
+|---|---|
+| `adminMiddleware.test.js` | Vérification des droits administrateur |
+| `authController.test.js` | Connexion, création d'utilisateur et changement de mot de passe |
+| `authMiddleware.test.js` | Vérification des tokens JWT |
+| `favoriteControllers.test.js` | Gestion des favoris |
+| `health.test.js` | Disponibilité de la route de santé |
+| `studio.test.js` | Nettoyage des noms de studios |
+| `tags.test.js` | Nettoyage et normalisation des tags |
+| `userController.test.js` | Récupération de la liste des utilisateurs |
+
+### Les fichiers helpers
+
+`mockDb.js` fournit un faux client de base de données pour les tests qui en ont besoin.
+
+`tokens.js` centralise la création de plusieurs types de tokens JWT :
+- utilisateur standard ;
+- administrateur ;
+- token expiré ;
+- token signé avec une mauvaise clé.
+
+Ces helpers évitent de répéter du code dans les différents tests.
+
+## 4. Détail des tests
+
+### 4.1. Authentification — `authMiddleware.test.js`
+
+Cette suite vérifie le middleware chargé de contrôler les tokens JWT.
+
+Les scénarios testés sont :
+
+- absence de token : réponse HTTP 401 ;
+- token expiré : réponse HTTP 401 ;
+- token invalide : réponse HTTP 403 ;
+- token valide : accès autorisé avec les informations de l'utilisateur.
+
+Elle vérifie que les routes protégées ne sont pas accessibles sans authentification valide.
+
+### 4.2. Autorisations administrateur — `adminMiddleware.test.js`
+
+Cette suite vérifie que les opérations réservées aux administrateurs sont correctement protégées.
+
+Les scénarios testés sont :
+
+- utilisateur non défini : réponse HTTP 403 ;
+- utilisateur connecté mais non administrateur : réponse HTTP 403 ;
+- administrateur : accès autorisé.
+
+Le middleware est testé dans une application Express isolée, avec un utilisateur simulé.
+
+### 4.3. Contrôleur d'authentification — `authController.test.js`
+
+Cette suite vérifie trois fonctionnalités.
+
+**Connexion (`login`)**
+
+- identifiants manquants ;
+- utilisateur inexistant ;
+- mot de passe incorrect ;
+- connexion réussie ;
+- suppression des espaces autour du nom d'utilisateur.
+
+Le test de connexion réussie vérifie également :
+- la présence du token JWT ;
+- les informations contenues dans le token ;
+- sa durée de validité de huit heures ;
+- l'absence de `password_hash` dans la réponse.
+
+**Création d'utilisateur (`register`)**
+
+- refus pour un utilisateur non administrateur ;
+- refus d'un mot de passe de moins de 12 caractères ;
+- refus d'un nom vide ;
+- refus d'une valeur `isAdmin` qui n'est pas booléenne ;
+- création réussie avec des données valides.
+
+**Changement de mot de passe (`changePassword`)**
+
+- refus pour un utilisateur non administrateur ;
+- refus d'un mot de passe trop court ;
+- modification réussie.
+
+Les fonctions de modèle utilisateur et les fonctions de bcrypt sont simulées pour éviter toute dépendance à la base de données.
+
+### 4.4. Gestion des utilisateurs — `userController.test.js`
+
+Cette suite vérifie le contrôleur chargé de récupérer les utilisateurs triés par identifiant décroissant.
+
+Les scénarios testés sont :
+
+- récupération de la liste des utilisateurs ;
+- absence de `password_hash` dans la réponse HTTP.
+
+Le modèle utilisateur est simulé : aucune requête SQL réelle n'est exécutée.
+
+### 4.5. Gestion des favoris — `favoriteControllers.test.js`
+
+Cette suite vérifie quatre opérations :
+
+| Fonction | Comportement vérifié |
+|---|---|
+| `addFavorite` | Ajout d'un favori |
+| `unFavorite` | Suppression d'un favori |
+| `getAllFavoritesByUser` | Récupération des favoris de l'utilisateur |
+| `isFavorite` | Vérification de la présence d'un film dans les favoris |
+
+Un point important est vérifié dans ces tests : l'identifiant utilisateur utilisé par le contrôleur provient de `req.user.id`.
+
+Le client transmet uniquement l'identifiant du film (`movieId`). Il ne choisit pas l'identifiant du compte auquel le favori est associé.
+
+Le modèle des favoris est simulé pour éviter toute connexion MySQL.
+
+### 4.6. Route de santé — `health.test.js`
+
+Cette suite vérifie la route `GET /health`.
+
+Elle contrôle :
+- le code HTTP 200 ;
+- la présence du statut `ok` ;
+- la présence d'un horodatage ;
+- la validité du format ISO 8601 de cet horodatage.
+
+Le routeur est testé isolément.
+
+### 4.7. Fonctions utilitaires — `tags.test.js`
+
+Cette suite vérifie la fonction `cleanTags`.
+
+Les scénarios testés comprennent :
+- conversion en minuscules ;
+- séparation des tags séparés par des virgules ;
+- suppression des espaces inutiles ;
+- suppression des doublons ;
+- suppression des tags vides ou d'un seul caractère ;
+- prise en charge des objets provenant de TMDB ;
+- prise en charge d'un mélange de chaînes et d'objets.
+
+### 4.8. Fonctions utilitaires — `studio.test.js`
+
+Cette suite vérifie la fonction `cleanStudioName`.
+
+Elle contrôle :
+- la conservation d'un nom valide ;
+- le remplacement des slashs par des tirets ;
+- la suppression des espaces au début et à la fin ;
+- la réduction des espaces multiples ;
+- le traitement des valeurs invalides.
+
+## 5. Exécution des tests
+
+Depuis la racine du projet :
+
+```bash
+npm run test
+```
+
+Jest détecte automatiquement les fichiers correspondant à la convention `*.test.js`, puis exécute les tests.
+
+Pour relancer un test particulier :
+
+```bash
+npx jest backend/tests/favoriteControllers.test.js
+```
+
+## 6. Résultat actuel
+
+Au 4 décembre 2026, la suite contient :
+
+| Indicateur | Résultat |
+|---|---:|
+| Suites de tests | 8 |
+| Tests automatisés | 39 |
+| Suites réussies | 8 |
+| Tests réussis | 39 |
+| Tests échoués | 0 |
+
+**Dernier résultat obtenu :**
+
+```text
+Test Suites: 8 passed, 8 total
+Tests:       39 passed, 39 total
+Snapshots:   0 total
+```
+
+## 7. Choix techniques et isolation des tests
+
+La majorité des tests de contrôleurs utilisent des fonctions simulées (*mocks*).
+
+Par exemple, lorsqu'un contrôleur appelle `favoriteModel.insertFavorite()`, le test remplace cette fonction par une fonction Jest.
+
+Cela permet de vérifier :
+- que la bonne fonction est appelée ;
+- que les bons paramètres lui sont transmis ;
+- que le contrôleur renvoie la bonne réponse HTTP.
+
+Aucune base de données réelle n'est nécessaire pour ces scénarios.
+
+Les applications Express utilisées par Supertest sont créées directement dans les fichiers de tests. Elles ne démarrent pas le serveur de production.
+
+Cette approche permet d'exécuter les tests rapidement et de manière indépendante de l'environnement MySQL.
+
+## 8. Limites actuelles
+
+Cette première suite constitue une base de tests, mais elle ne couvre pas encore l'ensemble du backend.
+
+En particulier :
+
+- les requêtes SQL ne sont pas exécutées contre une véritable base MySQL ;
+- les fonctions de tri des favoris ne sont pas encore testées ;
+- les tests des contrôleurs ne vérifient pas tous le passage par les véritables middlewares de l'API ;
+- les tests du modèle et de ses requêtes SQL restent à développer ;
+- les appels externes à TMDB et Cloudinary ne sont pas testés ;
+- les tests de bout en bout ne sont pas encore mis en place.
+
+Il faut donc distinguer les tests unitaires et tests de contrôleurs actuellement disponibles des futurs tests d'intégration.
+
+## 9. Évolutions possibles
+
+La suite pourra être enrichie progressivement avec :
+
+- des tests des modèles et des requêtes SQL ;
+- des tests d'intégration avec une base de données dédiée ;
+- des tests des routes complètes avec les vrais middlewares ;
+- des tests des fonctionnalités d'import et d'export ;
+- une couverture plus complète des erreurs et des cas limites.
+
+L'objectif est de privilégier des tests utiles, lisibles et faciles à maintenir plutôt que de rechercher un nombre élevé de tests sans valeur fonctionnelle.
+
+---
+
+**État actuel :** une première base de 39 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, ainsi que plusieurs fonctions utilitaires.
