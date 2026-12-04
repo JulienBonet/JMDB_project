@@ -81,11 +81,23 @@ describe('authController - register', () => {
     expect(createUser).not.toHaveBeenCalled();
   });
 
-  it('should reject a non-boolean isAdmin value', async () => {
+  it.each([1, 0, 'true', 'false', null])('should reject isAdmin value: %p', async (isAdmin) => {
     const response = await request(app).post('/user').set('x-test-admin', 'true').send({
       name: 'New User',
       password: 'secure-password-123',
-      isAdmin: 'false',
+      isAdmin,
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Invalid user data');
+    expect(bcrypt.hash).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it('should reject a missing isAdmin value', async () => {
+    const response = await request(app).post('/user').set('x-test-admin', 'true').send({
+      name: 'New User',
+      password: 'secure-password-123',
     });
 
     expect(response.status).toBe(400);
@@ -109,6 +121,19 @@ describe('authController - register', () => {
     expect(bcrypt.hash).toHaveBeenCalledWith('secure-password-123', 10);
 
     expect(createUser).toHaveBeenCalledWith('New User', 'hashed-new-password', false);
+  });
+
+  it('should create an admin user when isAdmin is true', async () => {
+    bcrypt.hash.mockResolvedValue('hashed-admin-password');
+
+    const response = await request(app).post('/user').set('x-test-admin', 'true').send({
+      name: 'New Admin',
+      password: 'secure-password-123',
+      isAdmin: true,
+    });
+
+    expect(response.status).toBe(201);
+    expect(createUser).toHaveBeenCalledWith('New Admin', 'hashed-admin-password', true);
   });
 });
 

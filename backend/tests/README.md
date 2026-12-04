@@ -2,7 +2,7 @@
 
 ## 1. Objectif
 
-Le projet JMDB dispose d'une première suite de tests automatisés pour vérifier le comportement de son backend.
+Le projet JMDB dispose d'une suite de tests automatisés pour vérifier le comportement de son backend.
 
 L'objectif est de détecter les régressions, de sécuriser les fonctionnalités essentielles et de vérifier que les règles métier sont respectées.
 
@@ -13,6 +13,8 @@ Les tests portent principalement sur :
 - la gestion des favoris ;
 - la protection des routes de l'API ;
 - les fonctions utilitaires ;
+- le filtrage des films selon leurs genres ;
+- la gestion des erreurs et la limitation des requêtes ;
 - la route de santé de l'API.
 
 Les tests sont conçus pour être exécutés sans connexion à une véritable base de données MySQL.
@@ -53,17 +55,17 @@ backend/
 
 ### Les fichiers de tests
 
-| Fichier                       | Fonctionnalité testée                                                |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `adminMiddleware.test.js`     | Vérification des droits administrateur                               |
-| `app.integration.test.js`     | Vérification de plusieurs routes de la véritable application Express |
-| `authController.test.js`      | Connexion, création d'utilisateur et changement de mot de passe      |
-| `authMiddleware.test.js`      | Vérification des tokens JWT                                          |
-| `favoriteControllers.test.js` | Gestion des favoris                                                  |
-| `health.test.js`              | Disponibilité de la route de santé                                   |
-| `studio.test.js`              | Nettoyage des noms de studios                                        |
-| `tags.test.js`                | Nettoyage et normalisation des tags                                  |
-| `userController.test.js`      | Récupération de la liste des utilisateurs                            |
+| Fichier                       | Fonctionnalité testée                                           |
+| ----------------------------- | --------------------------------------------------------------- |
+| `adminMiddleware.test.js`     | Vérification des droits administrateur                          |
+| `app.integration.test.js`     | Vérification des routes de la véritable application Express     |
+| `authController.test.js`      | Connexion, création d'utilisateur et changement de mot de passe |
+| `authMiddleware.test.js`      | Vérification des tokens JWT                                     |
+| `favoriteControllers.test.js` | Gestion des favoris                                             |
+| `health.test.js`              | Disponibilité de la route de santé                              |
+| `studio.test.js`              | Nettoyage des noms de studios                                   |
+| `tags.test.js`                | Nettoyage et normalisation des tags                             |
+| `userController.test.js`      | Récupération de la liste des utilisateurs                       |
 
 ### Les fichiers helpers
 
@@ -129,8 +131,10 @@ Le test de connexion réussie vérifie également :
 - refus pour un utilisateur non administrateur ;
 - refus d'un mot de passe de moins de 12 caractères ;
 - refus d'un nom vide ;
-- refus d'une valeur `isAdmin` qui n'est pas booléenne ;
-- création réussie avec des données valides.
+- refus des valeurs `isAdmin` non booléennes : nombres, chaînes de caractères et `null` ;
+- refus lorsque la propriété `isAdmin` est absente ;
+- création réussie d'un utilisateur standard avec `isAdmin: false` ;
+- création réussie d'un administrateur avec `isAdmin: true`.
 
 **Changement de mot de passe (`changePassword`)**
 
@@ -155,12 +159,12 @@ Le modèle utilisateur est simulé : aucune requête SQL réelle n'est exécuté
 
 Cette suite vérifie quatre opérations :
 
-| Fonction                | Comportement vérifié                                   |
-| ----------------------- | ------------------------------------------------------ |
-| `addFavorite`           | Ajout d'un favori                                      |
-| `unFavorite`            | Suppression d'un favori                                |
-| `getAllFavoritesByUser` | Récupération des favoris de l'utilisateur              |
-| `isFavorite`            | Vérification de la présence d'un film dans les favoris |
+| Fonction                | Comportement vérifié                      |
+| ----------------------- | ----------------------------------------- |
+| `addFavorite`           | Ajout d'un favori                         |
+| `unFavorite`            | Suppression d'un favori                   |
+| `getAllFavoritesByUser` | Récupération des favoris de l'utilisateur |
+| `isFavorite`            | Vérification de la présence d'un film     |
 
 Un point important est vérifié dans ces tests : l'identifiant utilisateur utilisé par le contrôleur provient de `req.user.id`.
 
@@ -238,9 +242,32 @@ Ce dernier contrôle constitue notamment un test de non-régression : il permet 
 
 **Protection des données utilisateur**
 
-Un test vérifie également que la requête SQL utilisée pour récupérer les utilisateurs ne sélectionne pas `password_hash` et n'utilise pas `SELECT *`.
+Un test vérifie que la requête SQL utilisée pour récupérer les utilisateurs ne sélectionne pas `password_hash` et n'utilise pas `SELECT *`.
 
-Cette suite contient 19 tests.
+**Filtrage des films Xadulte**
+
+Deux tests vérifient les requêtes SQL utilisées pour exclure les films dont l'unique genre est `Xadulte` :
+
+- la liste des films (`GET /api/movies`) ;
+- le détail d'un film (`GET /api/movies/:id`).
+
+La règle repose sur le nom du genre et non sur son identifiant numérique. Un film possédant plusieurs genres, dont `Xadulte`, n'est pas exclu par cette règle.
+
+Ces tests inspectent la structure et les conditions des requêtes SQL, mais ne les exécutent pas contre une véritable base MySQL.
+
+**Gestion des erreurs**
+
+Un test simule une erreur de base de données sur `GET /api/user/sorted_id`.
+
+Il vérifie que l'application renvoie une réponse HTTP 500 générique et ne divulgue pas le détail de l'erreur SQL au client.
+
+**Limitation des tentatives de connexion**
+
+Un test vérifie que le limiteur de connexion bloque la sixième tentative dans la fenêtre de limitation, après cinq tentatives autorisées.
+
+La réponse attendue est HTTP 429.
+
+Cette suite contient 21 tests.
 
 ## 5. Exécution des tests
 
@@ -264,6 +291,12 @@ Pour relancer un test particulier :
 npx jest backend/tests/favoriteControllers.test.js
 ```
 
+Pour exécuter uniquement les tests d'intégration :
+
+```bash
+npm test -- --runInBand backend/tests/app.integration.test.js
+```
+
 ## 6. Résultat actuel
 
 Au 4 décembre 2026, la suite contient :
@@ -271,16 +304,16 @@ Au 4 décembre 2026, la suite contient :
 | Indicateur        | Résultat |
 | ----------------- | -------: |
 | Suites de tests   |        9 |
-| Tests automatisés |       58 |
+| Tests automatisés |       66 |
 | Suites réussies   |        9 |
-| Tests réussis     |       58 |
+| Tests réussis     |       66 |
 | Tests échoués     |        0 |
 
 **Dernier résultat obtenu :**
 
 ```text
 Test Suites: 9 passed, 9 total
-Tests:       58 passed, 58 total
+Tests:       66 passed, 66 total
 Snapshots:   0 total
 ```
 
@@ -288,6 +321,8 @@ Les vérifications complémentaires passent également :
 
 - `npm run lint` : réussi ;
 - `npm run format:check` : réussi.
+
+Ces résultats correspondent aux dernières exécutions locales. Ils ne constituent pas une confirmation du résultat de la CI GitHub.
 
 ## 7. Choix techniques et isolation des tests
 
@@ -313,7 +348,7 @@ Cette approche permet d'exécuter les tests rapidement et indépendamment de l'e
 
 ## 8. Limites actuelles
 
-Cette suite constitue une première base de tests, mais elle ne couvre pas encore l'ensemble du backend.
+Cette suite couvre plusieurs fonctionnalités essentielles du backend, mais elle ne couvre pas encore l'ensemble de l'application.
 
 En particulier :
 
@@ -341,4 +376,4 @@ L'objectif est de privilégier des tests utiles, lisibles et faciles à mainteni
 
 ---
 
-**État actuel :** une suite de 58 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, plusieurs fonctions utilitaires ainsi qu'un ensemble de routes de la véritable application Express.
+**État actuel :** une suite de 66 tests automatisés est opérationnelle. Elle couvre les principales règles d'authentification, d'autorisation, de gestion des utilisateurs et des favoris, plusieurs fonctions utilitaires, le filtrage des films Xadulte ainsi qu'un ensemble de routes de la véritable application Express.

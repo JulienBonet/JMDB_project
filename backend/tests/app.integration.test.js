@@ -68,3 +68,49 @@ describe('GET /api/user/sorted_id', () => {
     expect(sql).not.toMatch(/password_hash|SELECT \*/i);
   });
 });
+
+it('should return a generic 500 error when the database query fails', async () => {
+  const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  try {
+    db.query.mockRejectedValueOnce(new Error('Sensitive SQL error'));
+
+    const response = await request(app)
+      .get('/api/user/sorted_id')
+      .set('Authorization', `Bearer ${adminToken()}`);
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({
+      error: 'Internal server error',
+    });
+    expect(JSON.stringify(response.body)).not.toContain('Sensitive SQL error');
+  } finally {
+    consoleErrorSpy.mockRestore();
+  }
+});
+
+describe('POST /api/auth/login', () => {
+  it('should block the sixth login attempt within the rate-limit window', async () => {
+    const attempts = [];
+
+    for (let i = 0; i < 6; i += 1) {
+      attempts.push(
+        request(app).post('/api/auth/login').send({
+          name: '',
+          password: '',
+        })
+      );
+    }
+
+    const responses = await Promise.all(attempts);
+
+    responses.slice(0, 5).forEach((response) => {
+      expect(response.status).toBe(401);
+    });
+
+    expect(responses[5].status).toBe(429);
+    expect(responses[5].body).toEqual({
+      error: 'Too many login attempts. Please try again later.',
+    });
+  });
+});
